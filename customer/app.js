@@ -136,13 +136,17 @@ function editVehicle(id) {
   const v = vehicle(id);
   if (id && !v) return home();
   formBox(v ? 'Edit Vehicle' : 'Add Vehicle', form => {
-    const name = field(form, 'Make and model', v?.name || '');
+    const name = api.demo ? field(form, 'Make and model', v?.name || '') : null;
+    const brand = !api.demo ? field(form, 'Brand', v?.brand || '') : null;
+    const model = !api.demo ? field(form, 'Model', v?.model || '') : null;
     const plate = field(form, 'Plate number', v?.plate || '');
+    if (!api.demo && v) plate.readOnly = true;
     const year = field(form, 'Year', v?.year || 2026, 'number');
     const warranty = api.demo ? field(form, 'Warranty', v?.warranty || 'Not specified') : null;
     const mileage = field(form, 'Mileage (km)', v?.mileage || 0, 'number');
     return () => {
-      const values = { name: name.value, plate: plate.value, year: Number(year.value), mileage: Number(mileage.value) };
+      const values = { name: name?.value, brand: brand?.value, model: model?.value,
+        plate: plate.value, year: Number(year.value), mileage: Number(mileage.value) };
       if (!api.demo) return persist(() => api.saveVehicle(v?.id, values), 'home');
       values.warranty = warranty.value;
       if (v) Object.assign(v, values);
@@ -365,6 +369,8 @@ function entry(register) {
     const node = el('div', undefined, 'account-page');
     node.append(brandLogo(), el('h1', register ? 'Create an account' : 'Log in'));
     const form = el('form', undefined, 'stack entry-fields');
+    const fullName = register ? field(form, 'Full name', '') : null;
+    if (fullName) { fullName.maxLength = 160; fullName.autocomplete = 'name'; }
     const email = field(form, 'Email address', '', 'email');
     const password = field(form, 'Password', '', 'password');
     password.minLength = 6;
@@ -378,11 +384,12 @@ function entry(register) {
       e.preventDefault();
       submit.disabled = true;
       try {
-        signedIn = await api.authenticate(email.value, password.value, register);
-        if (!signedIn) { message.textContent = 'Check your email to confirm your account, then log in.'; return; }
+        const authenticated = await api.authenticate(email.value, password.value, register, fullName?.value || '');
+        if (!authenticated) { message.textContent = 'Check your email to confirm your account, then log in.'; return; }
         await api.load();
+        signedIn = true;
         go('home');
-      } catch (error) { message.textContent = error.message; }
+      } catch (error) { signedIn = false; message.textContent = error.message; }
       finally { submit.disabled = false; }
     };
     node.append(form, btn(register ? 'Log in' : 'Create an account', () => go(register ? 'login' : 'register'), 'text-link'));

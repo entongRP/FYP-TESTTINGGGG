@@ -1,8 +1,8 @@
-# DriveSync customer preview
+# DriveSync customer
 
 Mobile-first HTML, CSS and JavaScript screens based on the supplied DriveSync Figma screenshots.
 
-The preview opens with a DriveSync splash screen, followed by the app overview. Log in and Sign up open the matching visual previews. Use their preview buttons to enter the customer demo. The overview is also available from the menu on a detail page.
+The app opens with a DriveSync splash screen. Register and log in with Supabase Auth to access your saved profile, vehicles and bookings. Changes are stored in the hosted Supabase database and loaded again after signing in.
 
 The customer demo includes My Vehicles, vehicle editing and overview, Service Booklet with a calendar, appointment booking, maintenance reminders, profile management and scripted chat.
 
@@ -20,4 +20,6 @@ Desktop browsers show the interactive phone frame. On a phone, the screens fill 
 - `data.js` contains sample data.
 - `car.svg` is an original car illustration used in place of the reference photo.
 
-Changes reset on refresh. Bookings, account screens and chat are previews and do not connect to the workshop or database. Vehicle part percentages are sample values.
+For sample data, open `/customer/?demo=1`. Demo changes reset on refresh. Chat replies and vehicle part percentages remain previews. Live reminders are read-only for customers.
+
+The Supabase project is configured in `workshop/config.js`. In Supabase Auth URL Configuration, allow the exact customer page URL for email confirmation redirects, including the deployed GitHub Pages URL if applicable. Use a publishable key only. Supabase Auth manages passwords.

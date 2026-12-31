@@ -23,10 +23,13 @@ export async function session() {
   user = data.user;
   return !!user;
 }
-export async function authenticate(email, password, register) {
+export async function authenticate(email, password, register, fullName = '') {
   const c = await db();
   const { data, error } = register
-    ? await c.auth.signUp({ email, password })
+    ? await c.auth.signUp({ email, password, options: {
+      data: { full_name: fullName.trim().slice(0, 160) },
+      emailRedirectTo: location.origin + location.pathname,
+    } })
     : await c.auth.signInWithPassword({ email, password });
   if (error) throw error;
   user = data.session?.user;
@@ -39,37 +42,41 @@ export async function signOut() {
 }
 export async function load() {
   const c = await db();
-  const [profile, vehicles, appointments, records, reminders, types] = await Promise.all([
+  const [profile, vehicles, appointments, types] = await Promise.all([
     run(c.from('profiles').select('*').eq('id', user.id).single()),
     run(c.from('vehicles').select('*').eq('customer_id', user.id).is('archived_at', null)),
     run(c.from('appointments').select('*').eq('requested_by', user.id)),
-    run(c.from('service_records').select('*')),
-    run(c.from('maintenance_reminders').select('*')),
     run(c.from('service_types').select('*').eq('is_active', true)),
   ]);
+  const vehicleIds = vehicles.map(v => v.id);
+  const [records, reminders] = vehicleIds.length ? await Promise.all([
+    run(c.from('service_records').select('*').in('vehicle_id', vehicleIds)),
+    run(c.from('maintenance_reminders').select('*').in('vehicle_id', vehicleIds)),
+  ]) : [[], []];
   const typeName = id => types.find(t => t.id === id)?.name || 'Service';
+  const ownVehicleIds = new Set(vehicles.map(v => v.id));
   Object.assign(customer, {
     name: profile.full_name || user.email, email: user.email, phone: profile.phone || '',
     gender: '', address: '', serviceTypes: types,
     vehicles: vehicles.map(v => ({ id: v.id, name: v.brand + ' ' + v.model,
       brand: v.brand, model: v.model, plate: v.vehicle_number, year: v.manufacture_year,
       mileage: v.current_mileage, primary: v.is_primary, warranty: 'Not recorded' })),
-    services: records.map(r => ({ vehicleId: r.vehicle_id, date: r.service_date,
+    services: records.filter(r => ownVehicleIds.has(r.vehicle_id)).map(r => ({ vehicleId: r.vehicle_id, date: r.service_date,
       type: typeName(r.service_type_id), workshop: 'DriveSync', status: 'Completed' })),
     bookings: appointments.map(a => ({ vehicleId: a.vehicle_id, date: a.scheduled_date,
       type: typeName(a.service_type_id), workshop: 'DriveSync', status: a.status })),
-    reminders: reminders.map(r => ({ id: r.id, vehicleId: r.vehicle_id, title: 'Maintenance reminder',
+    reminders: reminders.filter(r => ownVehicleIds.has(r.vehicle_id)).map(r => ({ id: r.id, vehicleId: r.vehicle_id, title: 'Maintenance reminder',
       date: r.due_date || '', complete: ['completed','dismissed'].includes(r.status) })),
   });
 }
 export async function saveVehicle(id, values) {
   const c = await db();
-  const [brand, ...model] = values.name.trim().split(/\s+/);
-  if (!brand || !model.length) throw new Error('Enter a brand and model separated by a space.');
-  const row = { brand, model: model.join(' '), vehicle_number: values.plate.trim().toUpperCase(),
+  const brand = values.brand.trim(), model = values.model.trim();
+  if (!brand || !model) throw new Error('Enter both a brand and model.');
+  const row = { brand, model,
     manufacture_year: values.year, current_mileage: values.mileage };
-  if (id) await run(c.from('vehicles').update(row).eq('id', id).eq('customer_id', user.id));
-  else await run(c.from('vehicles').insert({ ...row, customer_id: user.id,
+  if (id) await run(c.from('vehicles').update(row).eq('id', id).eq('customer_id', user.id).select('id').single());
+  else await run(c.from('vehicles').insert({ ...row, vehicle_number: values.plate.trim().toUpperCase(), customer_id: user.id,
     is_primary: customer.vehicles.length === 0 }));
 }
 export async function primary(id) {
@@ -79,7 +86,7 @@ export async function primary(id) {
 }
 export async function saveProfile(values) {
   const c = await db();
-  await run(c.from('profiles').update({ full_name: values.name, phone: values.phone }).eq('id', user.id));
+  await run(c.from('profiles').update({ full_name: values.name, phone: values.phone }).eq('id', user.id).select('id').single());
   if (values.email !== user.email) {
     const { error } = await c.auth.updateUser({ email: values.email });
     if (error) throw error;
