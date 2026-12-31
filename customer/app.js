@@ -389,7 +389,12 @@ function entry(register) {
         await api.load();
         signedIn = true;
         go('home');
-      } catch (error) { signedIn = false; message.textContent = error.message; }
+      } catch (error) {
+        signedIn = false;
+        message.textContent = error.code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(error.message || '')
+          ? 'Supabase has reached its email limit. Wait before retrying, or ask the project owner to configure custom SMTP.'
+          : error.message || 'Could not sign in. Please try again.';
+      }
       finally { submit.disabled = false; }
     };
     node.append(form, btn(register ? 'Log in' : 'Create an account', () => go(register ? 'login' : 'register'), 'text-link'));
