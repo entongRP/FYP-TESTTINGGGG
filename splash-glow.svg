@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 840" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="halo">
+      <stop offset="0" stop-color="#687493" stop-opacity=".72"/>
+      <stop offset=".38" stop-color="#536080" stop-opacity=".66"/>
+      <stop offset=".68" stop-color="#414e6d" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#192443" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#586583" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#55617e" stop-opacity=".52"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <path fill="url(#halo)" d="M20 145h360v400H20z"/>
+  <path fill="url(#tail)" filter="url(#soft)" d="M64 353Q79 398 112 470L161 550Q168 560 181 548L304 436Q329 411 342 369Q294 397 247 409L128 402Z"/>
+</svg>
